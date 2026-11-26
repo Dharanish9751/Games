@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alli Malli Thamarai</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--ink:#29213b;--muted:#716b7d;--purple:#6c3b85;--green:#21845a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,sans-serif;color:var(--ink);background:linear-gradient(145deg,#fff7ef,#fbe8f1 55%,#eee7ff)}
+main{width:min(900px,94%);margin:0 auto;padding:28px 0 50px}
+header{text-align:center;margin:10px 0 24px}
+h1{font-size:clamp(30px,6vw,48px);margin:0;color:#713c79}
+.subtitle{color:var(--muted);margin-top:9px}
+.panel{background:#ffffffeb;border:1px solid #eadde9;border-radius:22px;padding:22px;box-shadow:0 12px 35px #4c315012;margin:16px 0}
+.hidden{display:none!important}
+label{display:block;font-weight:700;margin:12px 0 7px}
+input{width:100%;padding:14px;border:1px solid #d9cddd;border-radius:12px;font-size:16px}
+button{border:0;border-radius:12px;padding:13px 18px;font-weight:700;font-size:15px;cursor:pointer;background:var(--purple);color:white}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.green{background:var(--green)}
+button:active{transform:scale(.98)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.players{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.player{padding:15px;border:1px solid #e8dce9;border-radius:15px;background:#fff}
+.player strong{display:block;margin-bottom:8px}
+.status{font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#d69b39;margin-right:5px}
+.dot.on{background:#259968}
+.notice{padding:13px 15px;border-radius:12px;background:#f5eff9;color:#513b61;margin:14px 0}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+.card{width:clamp(90px,24vw,145px);height:clamp(125px,32vw,190px);background:white;color:#4b3158;border:2px solid #e6cfe1;border-radius:16px;box-shadow:0 7px 16px #3b234018;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:17px}
+.card .emoji{font-size:42px}
+.card:disabled{opacity:.55;cursor:not-allowed}
+.card:not(:disabled):hover{border-color:#8a4d9c;transform:translateY(-3px)}
+.small{font-size:13px;color:var(--muted);line-height:1.5}
+.center{text-align:center}
+.code{font-size:28px;letter-spacing:6px;font-weight:700;color:#713c79}
+.or{text-align:center;color:var(--muted);margin:16px 0 0}
+@media(max-width:560px){.players{grid-template-columns:1fr}.panel{padding:17px}.row{align-items:stretch}.row button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>🌺 Alli Malli Thamarai 🪷</h1>
+  <div class="subtitle">A traditional card game for exactly three players</div>
+</header>
+
+<section id="joinPanel" class="panel">
+  <h2>Welcome to the game!</h2>
+  <p class="small">Enter your name. One person creates a room and shares the room code; the other two join with that code. The room creator is Player 1.</p>
+  <label for="playerName">Your name</label>
+  <input id="playerName" maxlength="24" placeholder="Enter your name" autocomplete="name">
+  <p id="joinError" class="notice hidden"></p>
+  <button id="createButton" style="width:100%;margin-top:14px">Create Room (be Player 1)</button>
+  <p class="or">— or join a friend's room —</p>
+  <label for="roomCode">Room code</label>
+  <input id="roomCode" maxlength="5" placeholder="e.g. K7M2Q" style="text-transform:uppercase">
+  <button id="joinButton" style="width:100%;margin-top:14px">Join Room</button>
+</section>
+
+<section id="roomPanel" class="panel hidden">
+  <div class="row">
+    <div>
+      <h2 id="welcomeName">Waiting room</h2>
+      <div class="small" id="slotText"></div>
+    </div>
+    <span class="notice" id="roomCount">0 / 3 players</span>
+  </div>
+  <div class="center">
+    <div class="small">Room code — share with the other players</div>
+    <div class="code" id="codeShow"></div>
+  </div>
+  <h3>Players in the room</h3>
+  <div id="players" class="players"></div>
+  <div id="waitingMessage" class="notice">Waiting for all three players to join...</div>
+  <div class="row">
+    <button id="readyButton" class="green">I'm Ready</button>
+    <button id="startButton" class="hidden">Start Game</button>
+  </div>
+  <p class="small">Only Player 1 can start the game, after all three players have joined and are ready.</p>
+</section>
+
+<section id="gamePanel" class="panel hidden">
+  <div class="row">
+    <div><h2 id="gameHeading">Game in progress</h2><div class="small" id="turnText"></div></div>
+    <span class="notice" id="roundStatus">Your cards</span>
+  </div>
+  <div id="gameMessage" class="notice">Choose one card to pass to the next player.</div>
+  <h3>Your cards</h3>
+  <div id="myCards" class="cards"></div>
+  <p class="small">Select one card to pass clockwise. The next player receives it and passes one on. The first player to hold three matching cards wins.</p>
+  <div id="winnerArea" class="hidden center">
+    <h2 id="winnerText"></h2>
+    <p>Congratulations! 🎉</p>
+    <button id="newGameButton">Start New Game</button>
+    <p class="small">Only Player 1 can start the next game.</p>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const CARD_TYPES = ["Alli","Malli","Thamarai"];
+const cardInfo = {Alli:"🌺", Malli:"🌼", Thamarai:"🪷"};
+const LIMIT = 3;
+
+// ---------- connection state ----------
+let peer = null, isHost = false, hostConn = null, roomCode = "";
+let myId = null, myName = "", myToken = "", isReady = false;
+
+// ---------- host-only game state ----------
+let players = [], conns = {};
+let G = {started:false, over:false, turn:null, winner:null, last:"Waiting for three players to join."};
+
+function showError(m){ $("joinError").textContent = m; $("joinError").classList.remove("hidden"); $("createButton").disabled=false; $("joinButton").disabled=false; }
+function randCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join(""); }
+function enterRoom(){ $("joinPanel").classList.add("hidden"); $("roomPanel").classList.remove("hidden"); $("codeShow").textContent = roomCode; }
+
+// ---------- host logic ----------
+function makeState(pid){
+  const me = players.find(p=>p.id===pid);
+  return {
+    type:"state",
+    players: players.map(p=>({id:p.id,name:p.name,ready:p.ready,connected:p.connected})),
+    player_count: players.length, game_started:G.started, game_over:G.over,
+    current_turn:G.turn, winner:G.winner, last_action:G.last, my_id:pid,
+    my_hand: me ? me.hand : [], my_name: me ? me.name : "",
+    can_start: pid===1 && players.length===LIMIT && players.every(p=>p.ready) && !G.started
+  };
+}
+function sendTo(pid, msg){
+  if (pid===1) onData(msg);
+  else { const c=conns[pid]; if (c && c.open) c.send(msg); }
+}
+function broadcast(){ players.forEach(p=>{ if(p.connected) sendTo(p.id, makeState(p.id)); }); }
+
+function startGame(){
+  const deck = [...CARD_TYPES,...CARD_TYPES,...CARD_TYPES];
+  for (let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+  players.forEach((p,i)=>p.hand=deck.slice(i*3,i*3+3));
+  Object.assign(G,{started:true,over:false,winner:null,turn:1,last:"Cards shuffled and dealt. Player 1 starts!"});
+}
+function resetGame(){
+  Object.assign(G,{started:false,over:false,turn:null,winner:null,last:"Waiting for all three players to be ready."});
+  players.forEach(p=>{p.ready=false;p.hand=[];});
+}
+function act(pid, m){
+  const p = players.find(x=>x.id===pid); if(!p) return;
+  const err = t => sendTo(pid,{type:"error",message:t});
+  if (m.action==="ready"){
+    if (G.started) return err("The game has already started.");
+    p.ready = !!m.ready; G.last = `${p.name} is ${p.ready?"ready":"not ready"}.`;
+  } else if (m.action==="start"){
+    if (pid!==1) return err("Only Player 1 can start the game.");
+    if (G.started) return err("The game has already started.");
+    if (players.length!==LIMIT || !players.every(x=>x.ready)) return err("All three players must join and be ready first.");
+    startGame();
+  } else if (m.action==="play"){
+    if (!G.started || G.over) return err("The game is not currently active.");
+    if (G.turn!==pid) return err("It is not your turn.");
+    const i = m.card_index;
+    if (!Number.isInteger(i) || i<0 || i>=p.hand.length) return err("Choose a valid card from your hand.");
+    const card = p.hand.splice(i,1)[0];
+    const next = players[(pid % LIMIT)];
+    next.hand.push(card);
+    const win = CARD_TYPES.find(k=>next.hand.filter(c=>c===k).length>=3);
+    if (win){ G.winner=next.id; G.over=true; G.turn=null; G.last=`${next.name} got three ${win} cards and won!`; }
+    else { G.turn=next.id; G.last=`${p.name} passed a card to ${next.name}. Now it is ${next.name}’s turn.`; }
+  } else if (m.action==="new_game"){
+    if (pid!==1) return err("Only Player 1 can start a new game.");
+    if (!G.over) return err("Finish the current game first.");
+    resetGame();
+  }
+  broadcast();
+}
+function hostOnConnection(c){
+  c.on("data", m=>{
+    if (m.action==="join"){
+      const name = String(m.name||"").trim().slice(0,24), token = String(m.token||"");
+      let p = token && players.find(x=>x.token===token);
+      if (p){ p.connected=true; if(name) p.name=name; G.last=`${p.name} reconnected.`; }
+      else {
+        if (players.length>=LIMIT){ c.send({type:"error",message:"Game is full. Only 3 players can join."}); return; }
+        if (!name){ c.send({type:"error",message:"Please enter your name."}); return; }
+        p = {id:players.length+1,name,token:Math.random().toString(36).slice(2)+Date.now().toString(36),ready:false,connected:true,hand:[]};
+        players.push(p); G.last=`Player ${p.id}, ${name}, joined the room.`;
+      }
+      c.pid = p.id; conns[p.id] = c;
+      c.send({type:"joined",id:p.id,token:p.token});
+      broadcast();
+    } else if (c.pid){ act(c.pid, m); }
+  });
+  c.on("close", ()=>{
+    if (!c.pid || conns[c.pid]!==c) return;
+    const p = players.find(x=>x.id===c.pid); p.connected=false;
+    G.last = `${p.name} disconnected. They can rejoin with the room code.`; broadcast();
+  });
+}
+
+// ---------- shared client logic ----------
+function send(data){
+  if (isHost) act(1,data);
+  else if (hostConn && hostConn.open) hostConn.send(data);
+}
+function onData(d){
+  if (d.type==="error"){
+    if (!$("roomPanel").classList.contains("hidden")) $("waitingMessage").textContent = d.message;
+    else showError(d.message);
+  } else if (d.type==="joined"){
+    myId=d.id; myToken=d.token;
+    if(!isHost) localStorage.setItem("amt_"+roomCode, myToken);
+    enterRoom();
+  } else if (d.type==="state") render(d);
+}
+
+function createRoom(attempt=0){
+  isHost = true; roomCode = randCode();
+  peer = new Peer("amt-"+roomCode);
+  peer.on("open", ()=>{
+    players=[{id:1,name:myName,token:"host",ready:false,connected:true,hand:[]}];
+    G.last=`Player 1, ${myName}, created the room.`;
+    myId=1; enterRoom(); broadcast();
+  });
+  peer.on("connection", hostOnConnection);
+  peer.on("error", e=>{
+    if (e.type==="unavailable-id" && attempt<5) return createRoom(attempt+1);
+    showError("Could not create room ("+e.type+"). Check your internet connection.");
+  });
+}
+function joinRoom(code){
+  isHost = false; roomCode = code;
+  peer = new Peer();
+  peer.on("open", ()=>{
+    hostConn = peer.connect("amt-"+code, {reliable:true});
+    hostConn.on("open", ()=>hostConn.send({action:"join",name:myName,token:localStorage.getItem("amt_"+code)||""}));
+    hostConn.on("data", onData);
+    hostConn.on("close", ()=>{
+      if (myId!==null){ $("waitingMessage").textContent="Connection to host lost. Reload and join again with the same code."; $("gameMessage").textContent="Connection to host lost."; }
+    });
+  });
+  peer.on("error", e=>{
+    showError(e.type==="peer-unavailable" ? "Room not found. Check the code and make sure the host has the page open." : "Connection problem ("+e.type+").");
+  });
+}
+
+$("createButton").onclick = ()=>{
+  myName = $("playerName").value.trim(); if(!myName) return showError("Please enter your name.");
+  $("createButton").disabled=true; $("joinButton").disabled=true; createRoom();
+};
+$("joinButton").onclick = ()=>{
+  myName = $("playerName").value.trim(); if(!myName) return showError("Please enter your name.");
+  const code = $("roomCode").value.trim().toUpperCase(); if(!code) return showError("Please enter the room code.");
+  $("createButton").disabled=true; $("joinButton").disabled=true; joinRoom(code);
+};
+$("readyButton").onclick = ()=>{
+  isReady=!isReady; send({action:"ready",ready:isReady});
+  $("readyButton").textContent = isReady?"Cancel Ready":"I'm Ready";
+};
+$("startButton").onclick = ()=>send({action:"start"});
+$("newGameButton").onclick = ()=>send({action:"new_game"});
+
+function escapeHtml(v){ return String(v).replace(/[&<>"']/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
+
+function render(state){
+  myId = state.my_id;
+  $("roomPanel").classList.toggle("hidden", state.game_started);
+  $("gamePanel").classList.toggle("hidden", !state.game_started);
+  $("roomCount").textContent = `${state.player_count} / 3 players`;
+  $("welcomeName").textContent = `Welcome, ${state.my_name || myName}!`;
+  $("slotText").textContent = `You are Player ${state.my_id}`;
+  $("players").innerHTML = "";
+  state.players.forEach(p=>{
+    const el=document.createElement("div"); el.className="player";
+    el.innerHTML = `<strong>Player ${p.id}: ${escapeHtml(p.name)}</strong>
+      <div class="status"><span class="dot ${p.connected?'on':''}"></span>${p.connected?"Online":"Disconnected"}</div>
+      <div class="status">${p.ready?"Ready":"Not ready"}</div>`;
+    $("players").appendChild(el);
+  });
+  const allJoined = state.player_count===3, allReady = allJoined && state.players.every(p=>p.ready);
+  $("waitingMessage").textContent = allReady ? "All three players are ready! Player 1 can start the game." : (state.last_action || "Waiting for players...");
+  $("readyButton").classList.toggle("hidden", state.game_started || !allJoined);
+  const me = state.players.find(p=>p.id===state.my_id);
+  if (me){ isReady=me.ready; $("readyButton").textContent = isReady?"Cancel Ready":"I'm Ready"; }
+  $("startButton").classList.toggle("hidden", !state.can_start);
+  $("startButton").disabled = !state.can_start;
+
+  if (state.game_started){
+    $("gameHeading").textContent = state.game_over ? "Game finished" : "Game in progress";
+    const active = state.players.find(p=>p.id===state.current_turn);
+    $("turnText").textContent = state.game_over ? "There is a winner!" :
+      (state.current_turn===state.my_id ? "It is your turn!" : `Waiting for ${active?active.name:"the next player"}...`);
+    $("roundStatus").textContent = state.game_over ? "Game over" : `Player ${state.current_turn}'s turn`;
+    $("gameMessage").textContent = state.last_action;
+    $("myCards").innerHTML = "";
+    state.my_hand.forEach((card,index)=>{
+      const btn=document.createElement("button"); btn.className="card";
+      btn.disabled = state.game_over || state.current_turn!==state.my_id;
+      btn.innerHTML = `<span class="emoji">${cardInfo[card]}</span><strong>${card}</strong>`;
+      btn.onclick = ()=>{ if (confirm(`Pass ${card} to the next player?`)) send({action:"play",card_index:index}); };
+      $("myCards").appendChild(btn);
+    });
+    $("winnerArea").classList.toggle("hidden", !state.game_over);
+    if (state.game_over){
+      const w = state.players.find(p=>p.id===state.winner);
+      $("winnerText").textContent = w ? `${w.name} (Player ${w.id}) wins!` : "We have a winner!";
+      $("newGameButton").classList.toggle("hidden", state.my_id!==1);
+    }
+  }
+}
+const saved = localStorage.getItem("amt_name"); if (saved) $("playerName").value = saved;
+$("playerName").addEventListener("change", e=>localStorage.setItem("amt_name", e.target.value.trim()));
+</script>
+</body>
+</html>
