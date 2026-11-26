@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raja Rani Manthiri Police Thirudan</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--ink:#2a2118;--muted:#7a6f63;--gold:#b8860b;--maroon:#7b2d3b;--green:#21845a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,sans-serif;color:var(--ink);background:linear-gradient(145deg,#fff6e3,#fde7d8 55%,#f3e4f5)}
+main{width:min(900px,94%);margin:0 auto;padding:28px 0 50px}
+header{text-align:center;margin:10px 0 22px}
+h1{font-size:clamp(26px,5.5vw,44px);margin:0;color:var(--maroon)}
+.subtitle{color:var(--muted);margin-top:8px}
+.panel{background:#fffffff0;border:1px solid #ecdcc8;border-radius:22px;padding:22px;box-shadow:0 12px 35px #5a3a1012;margin:16px 0}
+.hidden{display:none!important}
+label{display:block;font-weight:700;margin:12px 0 7px}
+input{width:100%;padding:14px;border:1px solid #dccfbd;border-radius:12px;font-size:16px}
+button{border:0;border-radius:12px;padding:13px 18px;font-weight:700;font-size:15px;cursor:pointer;background:var(--maroon);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.green{background:var(--green)}
+button:active{transform:scale(.98)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
+.player{padding:14px;border:1px solid #eadfcf;border-radius:15px;background:#fff}
+.player strong{display:block;margin-bottom:6px}
+.status{font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#d69b39;margin-right:5px}
+.dot.on{background:#259968}
+.notice{padding:13px 15px;border-radius:12px;background:#fbf0e1;color:#5c4021;margin:14px 0}
+.notice.good{background:#e7f6ee;color:#176440}
+.small{font-size:13px;color:var(--muted);line-height:1.5}
+.center{text-align:center}
+.code{font-size:28px;letter-spacing:6px;font-weight:700;color:var(--maroon)}
+.or{text-align:center;color:var(--muted);margin:16px 0 0}
+.myrole{text-align:center;padding:18px;border:2px solid var(--gold);border-radius:18px;background:#fffaf0;margin:14px 0}
+.myrole .emoji{font-size:54px}
+.myrole .name{font-size:24px;font-weight:700;color:var(--maroon)}
+.track{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+.step{padding:10px 4px;border-radius:12px;background:#f6efe4;text-align:center;font-size:13px;border:2px solid transparent}
+.step .e{font-size:24px;display:block}
+.step.now{border-color:var(--gold);background:#fff3cf}
+.step.done{background:#e7f6ee}
+.guessbtns{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 6px;text-align:left;border-bottom:1px solid #eee0cc}
+th{font-size:13px;color:var(--muted)}
+.log{max-height:200px;overflow:auto;font-size:14px;line-height:1.6}
+.log div{padding:5px 0;border-bottom:1px dashed #eadfcf}
+@media(max-width:560px){.panel{padding:17px}.row{align-items:stretch}.row button{width:100%}.step{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>👑 Raja Rani Manthiri Police Thirudan 🦹</h1>
+  <div class="subtitle">An online guessing game for exactly five players</div>
+</header>
+
+<section id="joinPanel" class="panel">
+  <h2>Welcome!</h2>
+  <p class="small">Enter your name. One person creates a room and shares the code; the other four join with that code. The room creator is Player 1 and starts the game.</p>
+  <label for="playerName">Your name</label>
+  <input id="playerName" maxlength="24" placeholder="Enter your name" autocomplete="name">
+  <p id="joinError" class="notice hidden"></p>
+  <button id="createButton" style="width:100%;margin-top:14px">Create Room (be Player 1)</button>
+  <p class="or">— or join a friend's room —</p>
+  <label for="roomCode">Room code</label>
+  <input id="roomCode" maxlength="5" placeholder="e.g. K7M2Q" style="text-transform:uppercase">
+  <button id="joinButton" style="width:100%;margin-top:14px">Join Room</button>
+</section>
+
+<section id="roomPanel" class="panel hidden">
+  <div class="row">
+    <div><h2 id="welcomeName">Waiting room</h2><div class="small" id="slotText"></div></div>
+    <span class="notice" id="roomCount">0 / 5 players</span>
+  </div>
+  <div class="center">
+    <div class="small">Room code — share with the other players</div>
+    <div class="code" id="codeShow"></div>
+    <button id="copyButton" style="margin-top:10px;padding:8px 14px">Copy invite link</button>
+  </div>
+  <h3>Players in the room</h3>
+  <div id="players" class="players"></div>
+  <div id="waitingMessage" class="notice">Waiting for five players to join...</div>
+  <button id="startButton" class="green hidden">Start Game</button>
+  <p class="small">Only Player 1 can start, once all five players have joined. Roles are dealt secretly.</p>
+</section>
+
+<section id="gamePanel" class="panel hidden">
+  <div class="row">
+    <div><h2 id="gameHeading">Game in progress</h2><div class="small" id="turnText"></div></div>
+    <span class="notice" id="roundStatus"></span>
+  </div>
+  <div class="myrole">
+    <div class="small">Your secret role</div>
+    <div class="emoji" id="myEmoji"></div>
+    <div class="name" id="myRoleName"></div>
+  </div>
+  <div id="track" class="track"></div>
+  <div id="guessArea" class="hidden">
+    <div class="notice good" id="guessPrompt"></div>
+    <div id="guessBtns" class="guessbtns"></div>
+  </div>
+  <div id="waitNote" class="notice"></div>
+  <h3 id="scoreTitle">Players &amp; points</h3>
+  <table><thead><tr><th>Player</th><th>Role</th><th>Points</th><th>Total</th></tr></thead><tbody id="score"></tbody></table>
+  <div id="winnerArea" class="hidden center" style="margin-top:18px">
+    <h2>🎉 Final scoreboard above — game over!</h2>
+    <button id="newGameButton">Start New Game</button>
+    <p class="small">Only Player 1 can start the next game. Roles are dealt again; total points are kept.</p>
+  </div>
+  <h3>Game log</h3>
+  <div id="log" class="log"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const ROLES = ["Raja","Rani","Manthiri","Police","Thirudan"];
+const PTS = [1000,800,500,300,0];
+const ICON = {Raja:"👑",Rani:"👸",Manthiri:"🧠",Police:"👮",Thirudan:"🦹"};
+const LIMIT = 5;
+
+// ---------- connection state ----------
+let peer=null, isHost=false, hostConn=null, roomCode="";
+let myId=null, myName="", myToken="";
+
+// ---------- host-only game state ----------
+let players=[], conns={};
+let G={started:false, over:false, t:0, revealed:false, log:["Waiting for five players to join."]};
+
+function showError(m){ $("joinError").textContent=m; $("joinError").classList.remove("hidden"); $("createButton").disabled=false; $("joinButton").disabled=false; }
+function randCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join(""); }
+function enterRoom(){ $("joinPanel").classList.add("hidden"); $("roomPanel").classList.remove("hidden"); $("codeShow").textContent=roomCode; }
+function esc(v){ return String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
+function addLog(t){ G.log.push(t); if(G.log.length>40) G.log.shift(); }
+
+// ---------- host logic ----------
+function holderOf(){ return (G.started&&!G.over) ? players.find(p=>!p.exited && p.role===ROLES[G.t]) : null; }
+
+function makeState(pid){
+  const me=players.find(p=>p.id===pid), holder=holderOf();
+  const showRole=p=>G.started && (G.over || p.exited || (holder && p.id===holder.id && G.revealed));
+  const mine = holder && holder.id===pid;
+  return {
+    type:"state",
+    players:players.map(p=>({id:p.id,name:p.name,connected:p.connected,points:p.points,total:p.total,exited:p.exited,role:showRole(p)?p.role:null})),
+    count:players.length, started:G.started, over:G.over, t:G.t, revealed:G.revealed,
+    holder_id:(holder&&G.revealed)?holder.id:null,
+    my_id:pid, my_name:me?me.name:"", my_role:(me&&G.started)?me.role:null,
+    can_guess:!!mine,
+    candidates:mine?players.filter(p=>!p.exited&&p.id!==pid).map(p=>({id:p.id,name:p.name})):[],
+    log:G.log.slice(-14).reverse(),
+    can_start:pid===1 && players.length===LIMIT && !G.started && players.every(p=>p.connected)
+  };
+}
+function sendTo(pid,msg){ if(pid===1) onData(msg); else { const c=conns[pid]; if(c&&c.open) c.send(msg); } }
+function broadcast(){ players.forEach(p=>{ if(p.connected) sendTo(p.id,makeState(p.id)); }); }
+
+function startGame(){
+  const roles=[...ROLES];
+  for(let i=roles.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [roles[i],roles[j]]=[roles[j],roles[i]]; }
+  players.forEach((p,i)=>{ p.role=roles[i]; p.exited=false; p.points=0; });
+  Object.assign(G,{started:true,over:false,t:0,revealed:true,log:[]});
+  const raja=players.find(p=>p.role==="Raja");
+  addLog(`Roles dealt secretly. 👑 Raja is ${raja.name}! Raja must find Rani.`);
+}
+function newGame(){
+  Object.assign(G,{started:false,over:false,t:0,revealed:false,log:["Waiting for Player 1 to start a new game."]});
+  players.forEach(p=>{ p.role=null; p.exited=false; p.points=0; });
+}
+function act(pid,m){
+  const p=players.find(x=>x.id===pid); if(!p) return;
+  const err=t=>sendTo(pid,{type:"error",message:t});
+  if(m.action==="start"){
+    if(pid!==1) return err("Only Player 1 can start the game.");
+    if(G.started) return err("The game has already started.");
+    if(players.length!==LIMIT) return err("All five players must join first.");
+    startGame();
+  } else if(m.action==="guess"){
+    const holder=holderOf();
+    if(!holder) return err("The game is not currently active.");
+    if(holder.id!==pid) return err("It is not your turn to guess.");
+    const s=players.find(x=>x.id===m.suspect && !x.exited && x.id!==pid);
+    if(!s) return err("Choose a valid player.");
+    const t=G.t, target=ROLES[t+1];
+    if(s.role===target){
+      p.points+=PTS[t]; p.total+=PTS[t]; p.exited=true;
+      if(t===3){
+        const th=s; th.exited=true; G.over=true;
+        addLog(`${ICON[ROLES[t]]} ${p.name} (${ROLES[t]}) found ${target} ${s.name}! +${PTS[t]} points. Game over — ${th.name} was the Thirudan and gets 0.`);
+      } else {
+        G.t=t+1; G.revealed=true;
+        addLog(`${ICON[ROLES[t]]} ${p.name} (${ROLES[t]}) correctly found ${target} ${s.name}! +${PTS[t]} points and exits. ${ICON[target]} ${target} ${s.name} guesses next.`);
+      }
+    } else {
+      const r=p.role; p.role=s.role; s.role=r; G.revealed=false;
+      addLog(`❌ ${p.name} guessed ${s.name} as ${target} — wrong! Two roles were swapped in secret. ${ROLES[t]} must guess again.`);
+    }
+  } else if(m.action==="new_game"){
+    if(pid!==1) return err("Only Player 1 can start a new game.");
+    if(!G.over) return err("Finish the current game first.");
+    newGame();
+  }
+  broadcast();
+}
+function hostOnConnection(c){
+  c.on("data",m=>{
+    if(m.action==="join"){
+      const name=String(m.name||"").trim().slice(0,24), token=String(m.token||"");
+      let p=token && players.find(x=>x.token===token);
+      if(p){ p.connected=true; if(name) p.name=name; addLog(`${p.name} reconnected.`); }
+      else {
+        if(G.started){ c.send({type:"error",message:"The game has already started."}); return; }
+        if(players.length>=LIMIT){ c.send({type:"error",message:"Room is full. Only 5 players can join."}); return; }
+        if(!name){ c.send({type:"error",message:"Please enter your name."}); return; }
+        if(players.some(x=>x.name.toLowerCase()===name.toLowerCase())){ c.send({type:"error",message:"That name is taken. Choose another."}); return; }
+        p={id:players.length+1,name,token:Math.random().toString(36).slice(2)+Date.now().toString(36),connected:true,role:null,exited:false,points:0,total:0};
+        players.push(p); addLog(`Player ${p.id}, ${name}, joined the room.`);
+      }
+      c.pid=p.id; conns[p.id]=c;
+      c.send({type:"joined",id:p.id,token:p.token});
+      broadcast();
+    } else if(c.pid){ act(c.pid,m); }
+  });
+  c.on("close",()=>{
+    if(!c.pid||conns[c.pid]!==c) return;
+    const p=players.find(x=>x.id===c.pid); p.connected=false;
+    addLog(`${p.name} disconnected. They can rejoin with the room code.`); broadcast();
+  });
+}
+
+// ---------- shared client logic ----------
+function send(d){ if(isHost) act(1,d); else if(hostConn&&hostConn.open) hostConn.send(d); }
+function onData(d){
+  if(d.type==="error"){
+    if(!$("joinPanel").classList.contains("hidden")) showError(d.message);
+    else $("waitNote").textContent=$("waitingMessage").textContent=d.message;
+  } else if(d.type==="joined"){
+    myId=d.id; myToken=d.token;
+    if(!isHost) localStorage.setItem("rr_"+roomCode,myToken);
+    enterRoom();
+  } else if(d.type==="state") render(d);
+}
+function createRoom(attempt=0){
+  isHost=true; roomCode=randCode();
+  peer=new Peer("rrg-"+roomCode);
+  peer.on("open",()=>{
+    players=[{id:1,name:myName,token:"host",connected:true,role:null,exited:false,points:0,total:0}];
+    addLog(`Player 1, ${myName}, created the room.`);
+    myId=1; enterRoom(); broadcast();
+  });
+  peer.on("connection",hostOnConnection);
+  peer.on("error",e=>{
+    if(e.type==="unavailable-id"&&attempt<5) return createRoom(attempt+1);
+    showError("Could not create room ("+e.type+"). Check your internet connection.");
+  });
+}
+function joinRoom(code){
+  isHost=false; roomCode=code;
+  peer=new Peer();
+  peer.on("open",()=>{
+    hostConn=peer.connect("rrg-"+code,{reliable:true});
+    hostConn.on("open",()=>hostConn.send({action:"join",name:myName,token:localStorage.getItem("rr_"+code)||""}));
+    hostConn.on("data",onData);
+    hostConn.on("close",()=>{ if(myId!==null){ $("waitingMessage").textContent=$("waitNote").textContent="Connection to host lost. Reload and rejoin with the same code."; } });
+  });
+  peer.on("error",e=>showError(e.type==="peer-unavailable"?"Room not found. Check the code and make sure the host has the page open.":"Connection problem ("+e.type+")."));
+}
+
+$("createButton").onclick=()=>{
+  myName=$("playerName").value.trim(); if(!myName) return showError("Please enter your name.");
+  localStorage.setItem("rr_name",myName);
+  $("createButton").disabled=true; $("joinButton").disabled=true; createRoom();
+};
+$("joinButton").onclick=()=>{
+  myName=$("playerName").value.trim(); if(!myName) return showError("Please enter your name.");
+  const code=$("roomCode").value.trim().toUpperCase(); if(!code) return showError("Please enter the room code.");
+  localStorage.setItem("rr_name",myName);
+  $("createButton").disabled=true; $("joinButton").disabled=true; joinRoom(code);
+};
+$("startButton").onclick=()=>send({action:"start"});
+$("newGameButton").onclick=()=>send({action:"new_game"});
+$("copyButton").onclick=()=>{
+  const link=location.href.split("?")[0].split("#")[0]+"?room="+roomCode;
+  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>$("copyButton").textContent="Copied!").catch(()=>prompt("Copy this link:",link));
+};
+
+function render(s){
+  myId=s.my_id;
+  $("roomPanel").classList.toggle("hidden",s.started);
+  $("gamePanel").classList.toggle("hidden",!s.started);
+  $("welcomeName").textContent=`Welcome, ${s.my_name||myName}!`;
+  $("slotText").textContent=`You are Player ${s.my_id}`;
+  $("roomCount").textContent=`${s.count} / 5 players`;
+  $("players").innerHTML=s.players.map(p=>`<div class="player"><strong>Player ${p.id}: ${esc(p.name)}</strong><div class="status"><span class="dot ${p.connected?"on":""}"></span>${p.connected?"Online":"Disconnected"}</div></div>`).join("");
+  $("waitingMessage").textContent=s.count<5?`Waiting for ${5-s.count} more player(s) to join...`:(s.can_start?"All five players are here! You can start the game.":"All five players are here. Waiting for Player 1 to start.");
+  $("startButton").classList.toggle("hidden",!s.can_start);
+  if(!s.started) return;
+
+  const t=s.t, byId=id=>s.players.find(p=>p.id===id);
+  $("gameHeading").textContent=s.over?"Game finished":"Game in progress";
+  $("roundStatus").textContent=s.over?"Game over":`Round ${t+1} of 4`;
+  $("myEmoji").textContent=ICON[s.my_role]||"❔";
+  $("myRoleName").textContent=s.my_role||"";
+  $("track").innerHTML=ROLES.map((r,i)=>{
+    const owner=s.players.find(p=>p.role===r);
+    const cls=s.over||i<t?"done":(i===t?"now":"");
+    return `<div class="step ${cls}"><span class="e">${ICON[r]}</span><b>${r}</b><br>${PTS[i]} pts${owner&&(s.over||i<=t)?`<br>${esc(owner.name)}`:""}</div>`;
+  }).join("");
+
+  if(s.over){
+    $("turnText").textContent="Final scoreboard";
+    $("guessArea").classList.add("hidden");
+    $("waitNote").textContent="Thirudan was found. All roles are now revealed.";
+  } else {
+    const cur=ROLES[t], tgt=ROLES[t+1], h=s.holder_id?byId(s.holder_id):null;
+    $("turnText").textContent=`${ICON[cur]} ${cur}${h?` (${h.name})`:""} must find ${tgt}`;
+    $("guessArea").classList.toggle("hidden",!s.can_guess);
+    if(s.can_guess){
+      $("guessPrompt").textContent=`Your turn, ${cur}! Who do you think is ${tgt}? Earn ${PTS[t]} points if you're right.`;
+      $("guessBtns").innerHTML="";
+      s.candidates.forEach(c=>{
+        const b=document.createElement("button"); b.textContent=`${ICON[tgt]} ${c.name} is ${tgt}`;
+        b.onclick=()=>{ if(confirm(`Guess that ${c.name} is ${tgt}?`)) send({action:"guess",suspect:c.id}); };
+        $("guessBtns").appendChild(b);
+      });
+      $("waitNote").textContent="A wrong guess swaps your role with the suspect's, secretly.";
+    } else {
+      $("waitNote").textContent=h?`Waiting for ${h.name} (${cur}) to guess...`:`Waiting for the secret ${cur} to guess...`;
+    }
+  }
+  const rows=[...s.players]; if(s.over) rows.sort((a,b)=>b.points-a.points);
+  $("scoreTitle").textContent=s.over?"🏆 Final scoreboard":"Players & points";
+  $("score").innerHTML=rows.map(p=>`<tr><td>${esc(p.name)}${p.id===s.my_id?" (you)":""}${p.connected?"":" ⚠️"}</td><td>${p.role?ICON[p.role]+" "+p.role:"❔ Hidden"}</td><td>${p.points}${p.exited&&!s.over?" ✔":""}</td><td>${p.total}</td></tr>`).join("");
+  $("winnerArea").classList.toggle("hidden",!s.over);
+  $("newGameButton").classList.toggle("hidden",s.my_id!==1);
+  $("log").innerHTML=s.log.map(l=>`<div>${esc(l)}</div>`).join("");
+}
+
+const qs=new URLSearchParams(location.search).get("room");
+if(qs) $("roomCode").value=qs.toUpperCase();
+const sv=localStorage.getItem("rr_name"); if(sv) $("playerName").value=sv;
+</script>
+</body>
+</html>
