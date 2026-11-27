@@ -48,10 +48,6 @@ th,td{padding:9px 6px;text-align:left;border-bottom:1px solid #eee0cc}
 th{font-size:13px;color:var(--muted)}
 .log{max-height:200px;overflow:auto;font-size:14px;line-height:1.6}
 .log div{padding:5px 0;border-bottom:1px dashed #eadfcf}
-.voice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px}
-.voice button{padding:10px 14px}
-button.red{background:#b3372f}
-button.grey{background:#8a7f73}
 @media(max-width:560px){.panel{padding:17px}.row{align-items:stretch}.row button{width:100%}.step{font-size:11px}}
 </style>
 </head>
@@ -73,14 +69,6 @@ button.grey{background:#8a7f73}
   <label for="roomCode">Room code</label>
   <input id="roomCode" maxlength="5" placeholder="e.g. K7M2Q" style="text-transform:uppercase">
   <button id="joinButton" style="width:100%;margin-top:14px">Join Room</button>
-</section>
-
-<section id="voiceBar" class="panel voice hidden">
-  <strong>🎙️ Live voice</strong>
-  <button id="voiceBtn" class="green">🎤 Join Voice</button>
-  <button id="voiceLeave" class="grey hidden">Leave Voice</button>
-  <span class="small" id="voiceNote">Tap Join Voice to talk. You can hear others who have joined.</span>
-  <div id="audios" class="hidden"></div>
 </section>
 
 <section id="roomPanel" class="panel hidden">
@@ -145,7 +133,7 @@ let G={started:false, over:false, t:0, revealed:false, log:["Waiting for five pl
 
 function showError(m){ $("joinError").textContent=m; $("joinError").classList.remove("hidden"); $("createButton").disabled=false; $("joinButton").disabled=false; }
 function randCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join(""); }
-function enterRoom(){ $("joinPanel").classList.add("hidden"); $("roomPanel").classList.remove("hidden"); $("codeShow").textContent=roomCode; $("voiceBar").classList.remove("hidden"); }
+function enterRoom(){ $("joinPanel").classList.add("hidden"); $("roomPanel").classList.remove("hidden"); $("codeShow").textContent=roomCode; }
 function esc(v){ return String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
 function addLog(t){ G.log.push(t); if(G.log.length>40) G.log.shift(); }
 
@@ -158,7 +146,7 @@ function makeState(pid){
   const mine = holder && holder.id===pid;
   return {
     type:"state",
-    players:players.map(p=>({id:p.id,name:p.name,connected:p.connected,points:p.points,total:p.total,exited:p.exited,peer_id:p.peerId,role:showRole(p)?p.role:null})),
+    players:players.map(p=>({id:p.id,name:p.name,connected:p.connected,points:p.points,total:p.total,exited:p.exited,role:showRole(p)?p.role:null})),
     count:players.length, started:G.started, over:G.over, t:G.t, revealed:G.revealed,
     holder_id:(holder&&G.revealed)?holder.id:null,
     my_id:pid, my_name:me?me.name:"", my_role:(me&&G.started)?me.role:null,
@@ -223,13 +211,13 @@ function hostOnConnection(c){
     if(m.action==="join"){
       const name=String(m.name||"").trim().slice(0,24), token=String(m.token||"");
       let p=token && players.find(x=>x.token===token);
-      if(p){ p.connected=true; p.peerId=c.peer; if(name) p.name=name; addLog(`${p.name} reconnected.`); }
+      if(p){ p.connected=true; if(name) p.name=name; addLog(`${p.name} reconnected.`); }
       else {
         if(G.started){ c.send({type:"error",message:"The game has already started."}); return; }
         if(players.length>=LIMIT){ c.send({type:"error",message:"Room is full. Only 5 players can join."}); return; }
         if(!name){ c.send({type:"error",message:"Please enter your name."}); return; }
         if(players.some(x=>x.name.toLowerCase()===name.toLowerCase())){ c.send({type:"error",message:"That name is taken. Choose another."}); return; }
-        p={id:players.length+1,name,token:Math.random().toString(36).slice(2)+Date.now().toString(36),peerId:c.peer,connected:true,role:null,exited:false,points:0,total:0};
+        p={id:players.length+1,name,token:Math.random().toString(36).slice(2)+Date.now().toString(36),connected:true,role:null,exited:false,points:0,total:0};
         players.push(p); addLog(`Player ${p.id}, ${name}, joined the room.`);
       }
       c.pid=p.id; conns[p.id]=c;
@@ -258,9 +246,9 @@ function onData(d){
 }
 function createRoom(attempt=0){
   isHost=true; roomCode=randCode();
-  peer=new Peer("rrg-"+roomCode); setupVoice();
+  peer=new Peer("rrg-"+roomCode);
   peer.on("open",()=>{
-    players=[{id:1,name:myName,token:"host",peerId:peer.id,connected:true,role:null,exited:false,points:0,total:0}];
+    players=[{id:1,name:myName,token:"host",connected:true,role:null,exited:false,points:0,total:0}];
     addLog(`Player 1, ${myName}, created the room.`);
     myId=1; enterRoom(); broadcast();
   });
@@ -272,7 +260,7 @@ function createRoom(attempt=0){
 }
 function joinRoom(code){
   isHost=false; roomCode=code;
-  peer=new Peer(); setupVoice();
+  peer=new Peer();
   peer.on("open",()=>{
     hostConn=peer.connect("rrg-"+code,{reliable:true});
     hostConn.on("open",()=>hostConn.send({action:"join",name:myName,token:localStorage.getItem("rr_"+code)||""}));
@@ -301,7 +289,6 @@ $("copyButton").onclick=()=>{
 };
 
 function render(s){
-  lastState=s; callOthers(s);
   myId=s.my_id;
   $("roomPanel").classList.toggle("hidden",s.started);
   $("gamePanel").classList.toggle("hidden",!s.started);
@@ -352,54 +339,6 @@ function render(s){
   $("newGameButton").classList.toggle("hidden",s.my_id!==1);
   $("log").innerHTML=s.log.map(l=>`<div>${esc(l)}</div>`).join("");
 }
-
-// ---------- live voice (WebRTC audio via PeerJS) ----------
-let lastState=null, localStream=null, calls={}, pendingAudio=[];
-function addAudio(id,stream){
-  let a=document.getElementById("a_"+id);
-  if(!a){ a=document.createElement("audio"); a.id="a_"+id; a.autoplay=true; $("audios").appendChild(a); }
-  a.srcObject=stream; a.play().catch(()=>pendingAudio.push(a));
-}
-function dropAudio(id){ const a=document.getElementById("a_"+id); if(a){ a.srcObject=null; a.remove(); } }
-document.addEventListener("click",()=>{ pendingAudio.splice(0).forEach(a=>a.play().catch(()=>{})); });
-function setupVoice(){
-  peer.on("call",call=>{
-    call.answer();                       // listen only; speakers call everyone
-    call.on("stream",st=>addAudio(call.peer,st));
-    call.on("close",()=>dropAudio(call.peer));
-    call.on("error",()=>dropAudio(call.peer));
-  });
-}
-function callOthers(st){
-  if(!localStream||!peer) return;
-  st.players.forEach(p=>{
-    if(!p.peer_id||p.peer_id===peer.id||!p.connected||calls[p.peer_id]) return;
-    const c=peer.call(p.peer_id,localStream); calls[p.peer_id]=c;
-    const gone=()=>{ if(calls[p.peer_id]===c) delete calls[p.peer_id]; };
-    c.on("close",gone); c.on("error",gone);
-  });
-}
-function voiceUI(){
-  const on=!!localStream, muted=on&&!localStream.getAudioTracks()[0].enabled;
-  $("voiceBtn").textContent=!on?"🎤 Join Voice":(muted?"🎤 Unmute":"🔇 Mute");
-  $("voiceBtn").className=!on?"green":(muted?"red":"");
-  $("voiceLeave").classList.toggle("hidden",!on);
-  $("voiceNote").textContent=!on?"Tap Join Voice to talk. You can hear others who have joined.":(muted?"You are muted.":"Mic is live — everyone in the room can hear you.");
-}
-$("voiceBtn").onclick=async()=>{
-  if(!localStream){
-    try{ localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
-    catch(e){ $("voiceNote").textContent="Microphone blocked or unavailable. Allow mic access (the page must be on HTTPS or localhost)."; return; }
-    voiceUI(); if(lastState) callOthers(lastState);
-  } else {
-    const t=localStream.getAudioTracks()[0]; t.enabled=!t.enabled; voiceUI();
-  }
-};
-$("voiceLeave").onclick=()=>{
-  Object.values(calls).forEach(c=>{ try{c.close();}catch(e){} }); calls={};
-  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
-  voiceUI();
-};
 
 const qs=new URLSearchParams(location.search).get("room");
 if(qs) $("roomCode").value=qs.toUpperCase();
